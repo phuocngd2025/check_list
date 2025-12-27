@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bản Kế Hoạch Công Việc Tối Ưu</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.0.0"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Vietnamese:wght@300;400;500;600;700&display=swap');
+        
+        body { font-family: 'Noto Sans Vietnamese', sans-serif; }
+
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 320px;
+            margin: auto;
+            height: 250px;
+        }
+        
+        .matrix-card { transition: all 0.3s ease; }
+
+        .add-form { display: none; }
+        .add-form.active { display: block; }
+
+        .task-item .delete-btn { opacity: 0; transition: opacity 0.2s; }
+        .task-item:hover .delete-btn { opacity: 1; }
+
+        .timer-preset-btn.active {
+            background-color: #e11d48;
+            color: white;
+            border-color: #e11d48;
+        }
+
+        .quick-add-input:focus {
+            box-shadow: 0 0 0 4px rgba(244, 63, 94, 0.1);
+        }
+
+        /* Calendar Styles */
+        .calendar-day { 
+            min-height: 32px; 
+            display: flex; 
+            flex-direction: column;
+            align-items: center; 
+            justify-content: center; 
+            border-radius: 6px; 
+            font-size: 0.75rem; 
+            transition: all 0.2s; 
+            border: 1px solid transparent;
+            cursor: pointer;
+            aspect-ratio: 1 / 1;
+        }
+        .calendar-day.active { background-color: #1c1917 !important; color: white !important; font-weight: bold; }
+        .calendar-day.selected { border: 2px solid #f43f5e; background-color: #fff1f2; }
+        .calendar-day:hover:not(.empty) { background-color: #f5f5f4; }
+        .calendar-day.has-tasks::after { content: ''; width: 4px; height: 4px; background: #f43f5e; border-radius: 50%; margin-top: 1px; }
+
+        /* Animation ring */
+        .ring-active {
+            animation: pulse-ring 0.8s cubic-bezier(0.4, 0, 0.6, 1);
+        }
+
+        @keyframes pulse-ring {
+            0%, 100% { ring-width: 0; }
+            50% { ring-width: 4px; }
+        }
+    </style>
+</head>
+<body class="bg-stone-50 text-stone-800 antialiased selection:bg-stone-200">
+
+    <header class="bg-white border-b border-stone-200 sticky top-0 z-50">
+        <div class="max-w-6xl mx-auto px-4 py-4 flex justify-between items-center">
+            <div class="flex items-center space-x-3">
+                <div class="text-3xl">🗓️</div>
+                <div>
+                    <h1 class="text-xl font-bold text-stone-900 leading-tight">Kế Hoạch Tối Ưu</h1>
+                    <p class="text-xs text-stone-500">Quản lý theo thời gian thực</p>
+                </div>
+            </div>
+            <nav class="hidden md:flex space-x-6 text-sm font-medium text-stone-600">
+                <button onclick="scrollToSection('dashboard')" class="hover:text-stone-900">Tổng Quan</button>
+                <button onclick="scrollToSection('matrix')" class="hover:text-stone-900">Ma Trận</button>
+                <button onclick="scrollToSection('tips')" class="hover:text-stone-900">Năng Suất</button>
+            </nav>
+        </div>
+    </header>
+
+    <main class="max-w-6xl mx-auto px-4 py-8 space-y-10">
+
+        <!-- Title & Date -->
+        <section class="text-center space-y-2">
+            <h1 class="text-3xl font-bold text-stone-800" id="dynamic-title">Quản Lý Thời Gian</h1>
+            <p class="text-stone-500 text-sm font-medium" id="current-date-display"></p>
+        </section>
+
+        <!-- Main Dashboard -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <div class="lg:col-span-2">
+                <section id="dashboard" class="bg-white rounded-2xl p-6 shadow-sm border border-stone-100 h-full">
+                    <div class="flex flex-col md:flex-row gap-8">
+                        
+                        <!-- Left Column: Calendar & Quick Add -->
+                        <div class="flex-grow space-y-6">
+                            <!-- Calendar -->
+                            <div class="bg-stone-50 p-4 rounded-xl border border-stone-100">
+                                <div class="flex items-center justify-between mb-4">
+                                    <h3 class="text-sm font-bold text-stone-800" id="calendar-month-year">Tháng --, ----</h3>
+                                    <div class="flex gap-1">
+                                        <button onclick="changeMonth(-1)" class="p-1 hover:bg-stone-200 rounded text-stone-600">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M15 19l-7-7 7-7" stroke-width="2.5"></path></svg>
+                                        </button>
+                                        <button onclick="changeMonth(1)" class="p-1 hover:bg-stone-200 rounded text-stone-600">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" stroke-width="2.5"></path></svg>
+                                        </button>
+                                    </div>
+                                </div>
+                                
+                                <div class="grid grid-cols-7 gap-1 text-center mb-1">
+                                    <div class="text-[9px] font-bold text-stone-400 uppercase">T2</div>
+                                    <div class="text-[9px] font-bold text-stone-400 uppercase">T3</div>
+                                    <div class="text-[9px] font-bold text-stone-400 uppercase">T4</div>
+                                    <div class="text-[9px] font-bold text-stone-400 uppercase">T5</div>
+                                    <div class="text-[9px] font-bold text-stone-400 uppercase">T6</div>
+                                    <div class="text-[9px] font-bold text-stone-400 uppercase">T7</div>
+                                    <div class="text-[9px] font-bold text-rose-500 uppercase">CN</div>
+                                </div>
+                                <div id="calendar-grid" class="grid grid-cols-7 gap-1">
+                                    <!-- Days injected by JS -->
+                                </div>
+                            </div>
+
+                            <!-- Quick Add -->
+                            <div class="pt-4 border-t border-stone-100">
+                                <label class="block text-[10px] font-bold text-stone-400 uppercase mb-2 tracking-widest">⚡ Thêm công việc nhanh</label>
+                                <div class="relative">
+                                    <textarea id="quick-add-input" 
+                                        placeholder="Tên việc_p1 (Enter để thêm)..." 
+                                        rows="1"
+                                        class="quick-add-input w-full bg-stone-50 border border-stone-200 rounded-xl py-3 pl-4 pr-12 text-sm font-medium focus:bg-white transition-all outline-none resize-none overflow-hidden"
+                                        oninput="this.style.height = ''; this.style.height = this.scrollHeight + 'px'"
+                                        onkeypress="if(event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); handleQuickAdd(); }"></textarea>
+                                    <button onclick="handleQuickAdd()" class="absolute right-1.5 bottom-1.5 bg-stone-900 text-white p-2 rounded-lg hover:bg-black transition-colors h-8 w-8 flex items-center justify-center">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"></path></svg>
+                                    </button>
+                                </div>
+                                <p class="text-[9px] text-stone-400 mt-2 italic">Gợi ý: "Học tập_p2", "Mua sắm_p3"</p>
+                            </div>
+                        </div>
+
+                        <!-- Right Column: Task Stats -->
+                        <div class="md:w-64 flex flex-col border-l border-stone-100 md:pl-8">
+                            <div class="flex justify-between items-start mb-6">
+                                <div>
+                                    <h3 class="text-base font-bold text-stone-800">Thống kê việc</h3>
+                                    <p class="text-[10px] text-stone-500 italic">Dữ liệu ngày đang chọn</p>
+                                </div>
+                                <div class="px-2 py-1 bg-stone-100 rounded-md text-[9px] font-bold text-stone-600" id="viewing-date-label">Hôm nay</div>
+                            </div>
+
+                            <div class="space-y-3">
+                                <div class="flex items-center justify-between p-3 bg-rose-50 rounded-xl border border-rose-100">
+                                    <div class="flex items-center gap-2">
+                                        <div class="w-1.5 h-1.5 rounded-full bg-rose-500"></div>
+                                        <span class="text-[10px] font-bold text-rose-700 uppercase">Khẩn cấp</span>
+                                    </div>
+                                    <span class="text-lg font-bold text-rose-600" id="stat-urgent">0</span>
+                                </div>
+                                <div class="flex items-center justify-between p-3 bg-sky-50 rounded-xl border border-sky-100">
+                                    <div class="flex items-center gap-2">
+                                        <div class="w-1.5 h-1.5 rounded-full bg-sky-500"></div>
+                                        <span class="text-[10px] font-bold text-sky-700 uppercase">Chiến lược</span>
+                                    </div>
+                                    <span class="text-lg font-bold text-sky-600" id="stat-schedule">0</span>
+                                </div>
+                                <div class="flex items-center justify-between p-3 bg-emerald-50 rounded-xl border border-emerald-100">
+                                    <div class="flex items-center gap-2">
+                                        <div class="w-1.5 h-1.5 rounded-full bg-emerald-500"></div>
+                                        <span class="text-[10px] font-bold text-emerald-700 uppercase">Ủy quyền</span>
+                                    </div>
+                                    <span class="text-lg font-bold text-emerald-600" id="stat-quick">0</span>
+                                </div>
+                                <div class="flex items-center justify-between p-3 bg-stone-100 rounded-xl border border-stone-200">
+                                    <div class="flex items-center gap-2">
+                                        <div class="w-1.5 h-1.5 rounded-full bg-stone-400"></div>
+                                        <span class="text-[10px] font-bold text-stone-600 uppercase">Loại bỏ</span>
+                                    </div>
+                                    <span class="text-lg font-bold text-stone-600" id="stat-eliminate">0</span>
+                                </div>
+                            </div>
+
+                            <div class="mt-auto pt-6">
+                                <p class="text-[10px] text-stone-400 text-center">Click vào lịch để xem<br>chi tiết các ngày khác</p>
+                            </div>
+                        </div>
+
+                    </div>
+                </section>
+            </div>
+
+            <!-- Chart Section -->
+            <div class="lg:col-span-1">
+                <section class="bg-white rounded-2xl p-6 shadow-sm border border-stone-100 h-full flex flex-col items-center justify-center">
+                    <div class="chart-container" style="height: 180px;">
+                        <canvas id="taskChart"></canvas>
+                    </div>
+                    <div class="mt-6 text-center">
+                        <p class="text-[10px] font-bold text-stone-400 uppercase tracking-widest mb-1">Tỷ lệ hoàn thành</p>
+                        <p class="text-xs text-stone-500">Dựa trên ma trận ưu tiên</p>
+                    </div>
+                </section>
+            </div>
+        </div>
+
+        <!-- Matrix -->
+        <section id="matrix" class="space-y-6">
+            <div class="flex items-center justify-between border-b border-stone-200 pb-2">
+                <h3 class="text-2xl font-bold text-stone-800">Ma Trận Công Việc</h3>
+                <span id="matrix-date-title" class="text-sm font-bold bg-stone-800 text-white px-3 py-1 rounded-lg"></span>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- P1 -->
+                <div id="card-p1" class="matrix-card bg-white rounded-2xl shadow-sm border-t-4 border-rose-500 overflow-hidden flex flex-col min-h-[300px]">
+                    <div class="p-4 bg-rose-50 border-b border-rose-100 flex justify-between items-center">
+                        <h4 class="font-bold text-rose-900 flex items-center gap-2 text-sm"><span>🚀</span> P1: KHẨN & QUAN TRỌNG</h4>
+                        <button onclick="toggleAddForm('p1')" class="text-rose-600 font-bold hover:scale-125 transition-transform text-lg">+</button>
+                    </div>
+                    <div id="form-p1" class="add-form p-3 bg-stone-50 border-b border-stone-100">
+                        <input type="text" id="input-p1" placeholder="Tên việc..." class="w-full px-3 py-2 rounded-lg border border-stone-200 text-sm focus:outline-none mb-2">
+                        <button onclick="handleAddTask('p1')" class="w-full text-xs bg-rose-600 text-white py-2 rounded-md font-bold">Thêm vào P1</button>
+                    </div>
+                    <div class="p-4 flex-grow space-y-2" id="list-p1"></div>
+                </div>
+
+                <!-- P2 -->
+                <div id="card-p2" class="matrix-card bg-white rounded-2xl shadow-sm border-t-4 border-sky-500 overflow-hidden flex flex-col min-h-[300px]">
+                    <div class="p-4 bg-sky-50 border-b border-sky-100 flex justify-between items-center">
+                        <h4 class="font-bold text-sky-900 flex items-center gap-2 text-sm"><span>📅</span> P2: CHIẾN LƯỢC</h4>
+                        <button onclick="toggleAddForm('p2')" class="text-sky-600 font-bold hover:scale-125 transition-transform text-lg">+</button>
+                    </div>
+                    <div id="form-p2" class="add-form p-3 bg-stone-50 border-b border-stone-100">
+                        <input type="text" id="input-p2" placeholder="Tên việc..." class="w-full px-3 py-2 rounded-lg border border-stone-200 text-sm focus:outline-none mb-2">
+                        <button onclick="handleAddTask('p2')" class="w-full text-xs bg-sky-600 text-white py-2 rounded-md font-bold">Thêm vào P2</button>
+                    </div>
+                    <div class="p-4 flex-grow space-y-2" id="list-p2"></div>
+                </div>
+
+                <!-- P3 -->
+                <div id="card-p3" class="matrix-card bg-white rounded-2xl shadow-sm border-t-4 border-emerald-500 overflow-hidden flex flex-col min-h-[300px]">
+                    <div class="p-4 bg-emerald-50 border-b border-emerald-100 flex justify-between items-center">
+                        <h4 class="font-bold text-emerald-900 flex items-center gap-2 text-sm"><span>⚡</span> P3: ỦY QUYỀN/NHANH</h4>
+                        <button onclick="toggleAddForm('p3')" class="text-emerald-600 font-bold hover:scale-125 transition-transform text-lg">+</button>
+                    </div>
+                    <div id="form-p3" class="add-form p-3 bg-stone-50 border-b border-stone-100">
+                        <input type="text" id="input-p3" placeholder="Tên việc..." class="w-full px-3 py-2 rounded-lg border border-stone-200 text-sm focus:outline-none mb-2">
+                        <button onclick="handleAddTask('p3')" class="w-full text-xs bg-emerald-600 text-white py-2 rounded-md font-bold">Thêm vào P3</button>
+                    </div>
+                    <div class="p-4 flex-grow space-y-2" id="list-p3"></div>
+                </div>
+
+                <!-- P4 -->
+                <div id="card-p4" class="matrix-card bg-white rounded-2xl shadow-sm border-t-4 border-stone-400 overflow-hidden flex flex-col min-h-[300px]">
+                    <div class="p-4 bg-stone-100 border-b border-stone-200 flex justify-between items-center">
+                        <h4 class="font-bold text-stone-700 flex items-center gap-2 text-sm"><span>🗑️</span> P4: LOẠI BỎ</h4>
+                        <button onclick="toggleAddForm('p4')" class="text-stone-500 font-bold hover:scale-125 transition-transform text-lg">+</button>
+                    </div>
+                    <div id="form-p4" class="add-form p-3 bg-stone-50 border-b border-stone-100">
+                        <input type="text" id="input-p4" placeholder="Tên việc..." class="w-full px-3 py-2 rounded-lg border border-stone-200 text-sm focus:outline-none mb-2">
+                        <button onclick="handleAddTask('p4')" class="w-full text-xs bg-stone-600 text-white py-2 rounded-md font-bold">Thêm vào P4</button>
+                    </div>
+                    <div class="p-4 flex-grow space-y-2" id="list-p4"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Toolkit Section -->
+        <section id="tips" class="bg-stone-900 text-white rounded-3xl p-8 md:p-12 overflow-hidden relative">
+            <div class="absolute top-0 right-0 p-4 opacity-10 text-9xl select-none">💡</div>
+            <div class="relative z-10 grid grid-cols-1 lg:grid-cols-2 gap-12">
+                <div>
+                    <h3 class="text-2xl font-bold mb-6 text-stone-100">Mẹo Năng Suất</h3>
+                    <div class="space-y-4">
+                        <div class="bg-stone-800 p-4 rounded-xl border border-stone-700">
+                            <h4 class="font-bold text-emerald-400 mb-1">Quy tắc 2 Phút</h4>
+                            <p class="text-sm text-stone-300">Nếu việc nào mất dưới 2 phút, hãy làm ngay lập tức.</p>
+                        </div>
+                        <div class="bg-stone-800 p-4 rounded-xl border border-stone-700">
+                            <h4 class="font-bold text-rose-400 mb-1">Pomodoro</h4>
+                            <p class="text-sm text-stone-300">Tập trung tuyệt đối trong 25 phút, sau đó nghỉ ngơi 5 phút.</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="bg-stone-800/50 backdrop-blur-sm rounded-2xl p-6 border border-stone-700 flex flex-col items-center">
+                    <div class="flex gap-2 mb-6">
+                        <button onclick="setTimerPreset(3)" id="preset-3" class="timer-preset-btn px-4 py-1 text-xs font-bold rounded-full border border-stone-600 text-stone-400 transition-all hover:border-stone-400">3 Phút</button>
+                        <button onclick="setTimerPreset(15)" id="preset-15" class="timer-preset-btn px-4 py-1 text-xs font-bold rounded-full border border-stone-600 text-stone-400 transition-all hover:border-stone-400">15 Phút</button>
+                        <button onclick="setTimerPreset(25)" id="preset-25" class="timer-preset-btn active px-4 py-1 text-xs font-bold rounded-full border border-stone-600 text-stone-400 transition-all hover:border-stone-400">25 Phút</button>
+                    </div>
+                    <div class="text-6xl font-mono font-bold text-white mb-8" id="timer-display">25:00</div>
+                    <div class="flex space-x-4">
+                        <button onclick="toggleTimer()" id="timer-btn" class="bg-rose-600 hover:bg-rose-700 text-white px-8 py-3 rounded-full font-bold transition-all shadow-lg active:scale-95">Bắt Đầu</button>
+                        <button onclick="resetTimer()" class="bg-stone-700 hover:bg-stone-600 text-white px-4 py-3 rounded-full font-bold transition-all active:scale-95">↺</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        // State
+        let taskData = {
+            p1: { items: [], color: "rose", bg: "bg-rose-50" },
+            p2: { items: [], color: "sky", bg: "bg-sky-50" },
+            p3: { items: [], color: "emerald", bg: "bg-emerald-50" },
+            p4: { items: [], color: "stone", bg: "bg-stone-100" }
+        };
+
+        let myChart = null;
+        let lastCount = 0;
+        let currentCalendarDate = new Date(); 
+        let selectedDate = new Date();      
+
+        const fireworkSound = new Audio('https://assets.mixkit.co/active_storage/sfx/2012/2012-preview.mp3');
+        fireworkSound.volume = 0.5;
+
+        function getDateKey(date) {
+            const d = date || selectedDate;
+            return `checklist_${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        }
+
+        function renderCalendar() {
+            const grid = document.getElementById('calendar-grid');
+            const monthYearLabel = document.getElementById('calendar-month-year');
+            grid.innerHTML = '';
+            
+            const month = currentCalendarDate.getMonth();
+            const year = currentCalendarDate.getFullYear();
+            
+            const firstDay = new Date(year, month, 1);
+            const lastDay = new Date(year, month + 1, 0);
+            
+            let startDay = firstDay.getDay() - 1; 
+            if (startDay === -1) startDay = 6; 
+
+            monthYearLabel.textContent = `Tháng ${month + 1}, ${year}`;
+            
+            for (let i = 0; i < startDay; i++) {
+                const div = document.createElement('div');
+                div.className = 'calendar-day empty';
+                grid.appendChild(div);
+            }
+            
+            const today = new Date();
+            const todayStr = today.toDateString();
+            const selectedStr = selectedDate.toDateString();
+            
+            for (let day = 1; day <= lastDay.getDate(); day++) {
+                const dateObj = new Date(year, month, day);
+                const dateStr = dateObj.toDateString();
+                const div = document.createElement('div');
+                
+                const hasTasks = localStorage.getItem(getDateKey(dateObj)) !== null;
+                
+                div.className = `calendar-day ${dateStr === todayStr ? 'active' : ''} ${dateStr === selectedStr ? 'selected' : ''} ${hasTasks ? 'has-tasks' : ''}`;
+                div.textContent = day;
+                div.onclick = () => selectDate(dateObj);
+                grid.appendChild(div);
+            }
+        }
+
+        function selectDate(date) {
+            selectedDate = new Date(date);
+            const dateLabel = selectedDate.toLocaleDateString('vi-VN', { day: 'numeric', month: 'numeric' });
+            document.getElementById('viewing-date-label').textContent = selectedDate.toDateString() === new Date().toDateString() ? "Hôm nay" : dateLabel;
+            document.getElementById('matrix-date-title').textContent = selectedDate.toLocaleDateString('vi-VN');
+            
+            loadFromLocalStorage();
+            renderAll();
+            renderCalendar(); 
+        }
+
+        function changeMonth(step) {
+            currentCalendarDate.setMonth(currentCalendarDate.getMonth() + step);
+            renderCalendar();
+        }
+
+        function saveToLocalStorage() {
+            try {
+                const dateKey = getDateKey();
+                const dataToSave = {
+                    p1: { items: taskData.p1.items },
+                    p2: { items: taskData.p2.items },
+                    p3: { items: taskData.p3.items },
+                    p4: { items: taskData.p4.items }
+                };
+                const hasAnyTask = dataToSave.p1.items.length || dataToSave.p2.items.length || dataToSave.p3.items.length || dataToSave.p4.items.length;
+                if (hasAnyTask) {
+                    localStorage.setItem(dateKey, JSON.stringify(dataToSave));
+                } else {
+                    localStorage.removeItem(dateKey);
+                }
+            } catch (error) { console.error('Lỗi lưu:', error); }
+        }
+
+        function loadFromLocalStorage() {
+            try {
+                const savedData = localStorage.getItem(getDateKey());
+                if (savedData) {
+                    const parsed = JSON.parse(savedData);
+                    taskData.p1.items = parsed.p1?.items || [];
+                    taskData.p2.items = parsed.p2?.items || [];
+                    taskData.p3.items = parsed.p3?.items || [];
+                    taskData.p4.items = parsed.p4?.items || [];
+                } else {
+                    taskData.p1.items = [];
+                    taskData.p2.items = [];
+                    taskData.p3.items = [];
+                    taskData.p4.items = [];
+                }
+            } catch (error) { console.error('Lỗi tải:', error); }
+        }
+
+        function handleQuickAdd() {
+            const input = document.getElementById('quick-add-input');
+            const rawValue = input.value.trim();
+            if (!rawValue) return;
+            const taskEntries = rawValue.split(/[,\n]/);
+            let addedKeys = new Set();
+
+            taskEntries.forEach(entry => {
+                const cleanEntry = entry.trim();
+                if (!cleanEntry) return;
+                let title = cleanEntry;
+                let targetKey = 'p1';
+                const parts = cleanEntry.split('_');
+                if (parts.length > 1) {
+                    const suffix = parts[parts.length - 1].toLowerCase();
+                    if (['p1', 'p2', 'p3', 'p4'].includes(suffix)) {
+                        targetKey = suffix;
+                        title = parts.slice(0, -1).join('_').trim();
+                    }
+                }
+                if (title) { addTask(targetKey, title); addedKeys.add(targetKey); }
+            });
+            input.value = ''; input.style.height = ''; 
+            addedKeys.forEach(key => {
+                const card = document.getElementById(`card-${key}`);
+                card.classList.add('ring-active', `ring-4`, `ring-${taskData[key].color}-400`);
+                setTimeout(() => card.classList.remove('ring-active', `ring-4`, `ring-${taskData[key].color}-400`), 800);
+            });
+            renderCalendar(); 
+        }
+
+        function addTask(key, title) {
+            const newItem = { id: Date.now() + Math.random(), title, done: false };
+            taskData[key].items.push(newItem);
+            renderAll();
+            saveToLocalStorage();
+        }
+
+        function handleAddTask(key) {
+            const input = document.getElementById(`input-${key}`);
+            const title = input.value.trim();
+            if (title) { addTask(key, title); input.value = ''; toggleAddForm(key); renderCalendar(); }
+        }
+
+        function toggleTask(key, id) {
+            const item = taskData[key].items.find(i => i.id === id);
+            if (item) { item.done = !item.done; renderAll(); saveToLocalStorage(); }
+        }
+
+        function deleteTask(key, id) {
+            taskData[key].items = taskData[key].items.filter(i => i.id !== id);
+            renderAll();
+            saveToLocalStorage();
+            renderCalendar();
+        }
+
+        function renderAll() {
+            let totalRemaining = 0;
+            let totalTasks = 0;
+            ['p1', 'p2', 'p3', 'p4'].forEach(key => {
+                const list = document.getElementById(`list-${key}`);
+                const remaining = taskData[key].items.filter(i => !i.done).length;
+                totalRemaining += remaining;
+                totalTasks += taskData[key].items.length;
+                document.getElementById(`stat-${getStatMap(key)}`).textContent = remaining;
+                list.innerHTML = taskData[key].items.length === 0 ? `<p class="text-[10px] text-stone-300 italic text-center py-8">Trống cho ngày này</p>` : '';
+                taskData[key].items.forEach(item => {
+                    const div = document.createElement('div');
+                    div.className = `task-item flex items-center justify-between p-3 rounded-xl transition-all ${item.done ? 'opacity-40' : 'hover:scale-[1.02] shadow-sm'} ${taskData[key].bg}`;
+                    div.innerHTML = `
+                        <div class="flex items-center gap-3 flex-grow cursor-pointer" onclick="toggleTask('${key}', ${item.id})">
+                            <div class="w-4 h-4 rounded border-2 border-${taskData[key].color}-300 flex items-center justify-center bg-white">
+                                ${item.done ? `<div class="w-2 h-2 bg-${taskData[key].color}-600 rounded-sm"></div>` : ''}
+                            </div>
+                            <div>
+                                <p class="text-sm font-bold text-stone-800 ${item.done ? 'line-through' : ''}">${item.title}</p>
+                            </div>
+                        </div>
+                        <button onclick="deleteTask('${key}', ${item.id})" class="delete-btn text-stone-300 hover:text-rose-500 p-1">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M6 18L18 6M6 6l12 12" stroke-width="2"></path></svg>
+                        </button>
+                    `;
+                    list.appendChild(div);
+                });
+            });
+            updateChart();
+            if (totalTasks > 0 && totalRemaining === 0 && lastCount > 0) {
+                launchFireworks();
+                playCelebrationEffect();
+            }
+            lastCount = totalRemaining;
+        }
+
+        function playCelebrationEffect() {
+             try {
+                const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                
+                // Giai điệu chúc mừng (Do-Mi-Sol-Do)
+                const notes = [523.25, 659.25, 783.99, 1046.50];
+                notes.forEach((freq, i) => {
+                    setTimeout(() => {
+                        const osc = audioCtx.createOscillator();
+                        const gain = audioCtx.createGain();
+                        osc.connect(gain);
+                        gain.connect(audioCtx.destination);
+                        osc.type = 'triangle';
+                        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                        gain.gain.setValueAtTime(0, audioCtx.currentTime);
+                        gain.gain.linearRampToValueAtTime(0.2, audioCtx.currentTime + 0.1);
+                        gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.5);
+                        osc.start(audioCtx.currentTime);
+                        osc.stop(audioCtx.currentTime + 0.5);
+                    }, i * 150);
+                });
+
+                // Hiệu ứng "vỗ tay" giả lập bằng noise
+                for(let j = 0; j < 30; j++) {
+                   setTimeout(() => {
+                        const bufferSize = audioCtx.sampleRate * 0.2;
+                        const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+                        const data = buffer.getChannelData(0);
+                        for (let i = 0; i < bufferSize; i++) { data[i] = Math.random() * 2 - 1; }
+                        const noise = audioCtx.createBufferSource();
+                        noise.buffer = buffer;
+                        const filter = audioCtx.createBiquadFilter();
+                        filter.type = 'bandpass';
+                        filter.frequency.value = 1000;
+                        const noiseGain = audioCtx.createGain();
+                        noise.connect(filter);
+                        filter.connect(noiseGain);
+                        noiseGain.connect(audioCtx.destination);
+                        noiseGain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+                        noiseGain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.2);
+                        noise.start();
+                   }, 700 + (j * 100));
+                }
+            } catch (e) { console.error(e); }
+        }
+
+        function getStatMap(key) { return { p1: 'urgent', p2: 'schedule', p3: 'quick', p4: 'eliminate' }[key]; }
+
+        function updateChart() {
+            const values = ['p1', 'p2', 'p3', 'p4'].map(k => taskData[k].items.filter(i => !i.done).length);
+            if (!myChart) {
+                const ctx = document.getElementById('taskChart').getContext('2d');
+                myChart = new Chart(ctx, {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['P1', 'P2', 'P3', 'P4'],
+                        datasets: [{ data: values, backgroundColor: ['#f43f5e', '#0ea5e9', '#10b981', '#a8a29e'], borderWidth: 0, cutout: '80%' }]
+                    },
+                    plugins: [{
+                        id: 'centerText',
+                        afterDraw: (chart) => {
+                            const { ctx, chartArea: { left, top, right, bottom } } = chart;
+                            ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                            const cx = (left + right) / 2; const cy = (top + bottom) / 2;
+                            ctx.font = 'bold 24px sans-serif'; ctx.fillStyle = '#1c1917';
+                            ctx.fillText(chart.data.datasets[0].data.reduce((a,b)=>a+b,0), cx, cy);
+                            ctx.font = '8px sans-serif'; ctx.fillStyle = '#a8a29e';
+                            ctx.fillText('CÒN LẠI', cx, cy + 18); ctx.restore();
+                        }
+                    }],
+                    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+                });
+            } else {
+                myChart.data.datasets[0].data = values;
+                myChart.update();
+            }
+        }
+
+        function launchFireworks() {
+            const duration = 5 * 1000;
+            const animationEnd = Date.now() + duration;
+            const defaults = { startVelocity: 30, spread: 360, ticks: 60, zIndex: 0 };
+            function randomInRange(min, max) { return Math.random() * (max - min) + min; }
+            const interval = setInterval(function() {
+              const timeLeft = animationEnd - Date.now();
+              if (timeLeft <= 0) return clearInterval(interval);
+              const particleCount = 50 * (timeLeft / duration);
+              confetti(Object.assign({}, defaults, { particleCount, origin: { x: randomInRange(0.1, 0.3), y: Math.random() - 0.2 } }));
+              confetti(Object.assign({}, defaults, { particleCount, origin: { x: randomInRange(0.7, 0.9), y: Math.random() - 0.2 } }));
+            }, 250);
+            confetti({ particleCount: 150, spread: 70, origin: { y: 0.6 } });
+        }
+
+        let defaultTime = 25 * 60; let timeLeft = defaultTime; let timerInterval; let isRunning = false;
+        function setTimerPreset(m) { 
+            clearInterval(timerInterval); isRunning = false; 
+            document.getElementById('timer-btn').textContent = "Bắt Đầu";
+            defaultTime = m * 60; timeLeft = defaultTime; updateTimerDisplay();
+            document.querySelectorAll('.timer-preset-btn').forEach(btn => btn.classList.remove('active'));
+            document.getElementById(`preset-${m}`).classList.add('active');
+        }
+        function toggleTimer() {
+            if (isRunning) { clearInterval(timerInterval); isRunning = false; document.getElementById('timer-btn').textContent = "Tiếp Tục"; }
+            else {
+                isRunning = true; document.getElementById('timer-btn').textContent = "Tạm Dừng";
+                timerInterval = setInterval(() => { timeLeft--; updateTimerDisplay(); if (timeLeft <= 0) { clearInterval(timerInterval); isRunning = false; launchFireworks(); fireworkSound.play().catch(()=>{}); } }, 1000);
+            }
+        }
+        function resetTimer() { clearInterval(timerInterval); timeLeft = defaultTime; updateTimerDisplay(); isRunning = false; document.getElementById('timer-btn').textContent = "Bắt Đầu"; }
+        function updateTimerDisplay() { const m = Math.floor(timeLeft / 60); const s = timeLeft % 60; document.getElementById('timer-display').textContent = `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`; }
+
+        function updateCurrentDateTime() {
+            const now = new Date();
+            const dateStr = now.toLocaleDateString('vi-VN', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+            document.getElementById('current-date-display').innerHTML = `Hôm nay: <span class="text-stone-800">${dateStr}</span>`;
+        }
+
+        function toggleAddForm(key) { const f = document.getElementById(`form-${key}`); f.classList.toggle('active'); if (f.classList.contains('active')) document.getElementById(`input-${key}`).focus(); }
+        function scrollToSection(id) { document.getElementById(id).scrollIntoView({ behavior: 'smooth' }); }
+
+        window.onload = () => { 
+            updateCurrentDateTime(); 
+            selectDate(new Date()); 
+            setInterval(updateCurrentDateTime, 60000); 
+            document.body.addEventListener('click', () => { fireworkSound.play().then(() => { fireworkSound.pause(); fireworkSound.currentTime = 0; }).catch(() => {}); }, { once: true });
+        };
+    </script>
+</body>
+</html>
